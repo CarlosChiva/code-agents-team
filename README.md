@@ -4,13 +4,15 @@ This repository contains the full configuration of a team of specialized agents 
 
 ## What is this project?
 
-`code-agents-team` is a collaborative system of autonomous agents designed to manage development projects following a structured workflow within the OpenCode and claude code  tool. Each agent has a specific role and responsibility, working in sequence to transform user requirements into functional code while maintaining high standards of quality and security.
+`code-agents-team` is a collaborative system of autonomous agents designed to manage development projects following a structured workflow within the OpenCode and Claude Code tools. Each agent has a specific role and responsibility, working under a single orchestrator to transform user requirements into functional code while maintaining high standards of quality and security.
 
-The team lives in `agents/opencode-agents/` for Opencode utilization and is mirrored in `agents/claude-agents/` for Claude Code use.
+The team lives in `agents/opencode-agents/` for Opencode utilization and is mirrored in `agents/claude-agents/` for Claude Code use. All 6 agents exist in both runtimes.
 
 ## 🏢 Agent Team
 
-This system consists of 14 specialized agents — 1 in the router, 5 orchestrators and 8 subagents.
+This system consists of 6 unique agents — 1 orchestrator and 5 subagents — delivered as 12 files: 6 for Opencode and 6 for Claude Code.
+
+The bodies of all 6 agents are essentially the same across runtimes; only the frontmatter differs. Claude Code files declare `name`, `model`, `maxTurns` and `tools`, while Opencode files declare `mode` and `permissions`, and take their name from the filename.
 
 <div align="center">
 
@@ -18,81 +20,29 @@ This system consists of 14 specialized agents — 1 in the router, 5 orchestrato
 
 </div>
 
-### Router
+> Note: this image predates the current ODD team and does not depict the agents listed below.
 
-### 1. 🧑‍💼 Project-Leader — User-System Router
-Pure-messenger router and the only point of contact with the user. It makes no technical decisions, never reads or writes code, and only identifies the user's intent to delegate to the corresponding orchestrator.
+### Orchestrator
 
-[Full Documentation](docs/doc-project-leader.md)
-
-### Orchestrators
-
-### 2. 📐 Orchestrator-Planner — Planning Orchestrator
-Turns user requirements into a written, atomic implementation plan. It determines NEW PLAN vs UPDATE PLAN mode, delegates to `project-structure` then `task-planner` (strict order), and never writes code — its only writable file is `docs/REQUIREMENTS.md`.
-
-[Full Documentation](docs/doc-orchestrator-planner.md)
-
-### 3. ⚙️ Orchestrator-Implementer — Implementation Orchestrator
-Coordinates the complete pipeline to actually implement a task: `context-searcher` → `coder-proposal` → `coder` ⇄ `coder-reviewer` (loop until APPROVED) → `documenter`. It manages task status in `docs/index-tasks.md`, `docs/LOGS.md` and `docs/LESSONS_LEARNED.md` without ever touching source code. Also it can to implement a little implementation ad-hoc if user ask for him following the all him subagents pipeline.
-
-[Full Documentation](docs/doc-orchestrator-implementer.md)
-
-### 4. 🔍 Orchestrator-QA — Read-Only Q&A Orchestrator
-Answers the user's questions about the existing codebase (architecture, "where does X live?", "how does Y work?") in a strictly read-only capacity. All context gathering is delegated to `context-searcher`; nothing is ever modified.
-
-[Full Documentation](docs/doc-orchestrator-qa.md)
-
-### 5. 🌐 Orchestrator-Web-Search — Internet Search Orchestrator
-Resolves information requests that require searching the internet. Requires the user to name the tool to use (or it stops and asks), delegates at most 4 atomic searches to `web-searcher`, and consolidates the findings into a final cited report.
-
-[Full Documentation](docs/doc-orchestrator-web-search.md)
-
-### 6. 👑 Orchestrator-God — Unrestricted Orchestrator
-Explicit escape hatch with no restrictions (full read/write/bash/task permissions). Prefers delegating to a fitting specialized subagent when one exists, otherwise handles the request directly. Invoked exclusively when the user enters GOD mode.
-
-[Full Documentation](docs/doc-orchestrator-god.md)
+### 1. 🎭 odd-orchestrator — Default Orchestrator
+The single point of contact with the user and the only orchestrator. It applies a proportional protocol to every request: authorize, explore starting from `docs/documentation/index.md`, resolve named uncertainty, classify the work as SMALL or LARGE against a closed 6-item high-risk list, track LARGE work in `docs/odd/tasks/<feature-name>.md` plus its `.log.md`, implement unit by unit, and close. It never edits source code except for direct execution of simple tasks meeting all direct-execution criteria; all other code changes go to `odd-coder`, task artifacts only go in `docs/odd/`, and `docs/documentation/` is written only by `odd-documenter`. In Opencode it is the `primary` agent; in Claude Code it uses the `sonnet` model.
 
 ### Subagents
 
-### 7. 📚 Context-Searcher — Context Gathering Subagent
-Generic, reusable read-only subagent that receives a task or question and returns a structured 5-section context report (relevant code, documentation, skills, MCPs, past lessons). Stays within an 80k-token budget by delegating heavy reading to the `explore` subagent builtin. It never writes anything.
+### 2. 📚 odd-context-searcher — Context Gathering Subagent
+Read-only context-gathering subagent. It receives a precise question from `odd-orchestrator`, always starts from `docs/documentation/index.md`, follows the frontend/backend indexes to the feature pages and then to the source code, and returns a structured, bounded report with doc pages and `path:line` references for `Docs:`/`Reuse:` in delegation cards. The orchestrator calls it mandatorily once for new features and otherwise only for broad exploration. It never writes or edits anything. In Claude Code it uses the `haiku` model with `maxTurns: 20`.
 
-[Full Documentation](docs/doc-context-searcher.md)
+### 3. 🌐 odd-web-searcher — Atomic Web Search Subagent
+Minimal, single-purpose subagent: exactly one search per call, using ONLY the tool named in its input (explicit anti-fallback — if that tool is unavailable it stops and reports, never substitutes another), and returning only the 3 most relevant results with brief paraphrased summaries. The orchestrator uses it only for a named uncertainty, starting with one call and never more than 4 for a single uncertainty. In Claude Code it uses the `haiku` model with `maxTurns: 8`.
 
-### 8. 📋 Coder-Proposal — Technical Proposal Generator
-Analyzes a code modification task and generates a detailed technical proposal before any line is written — proposed changes per file, implementation order, and risks. Never executes changes, only proposes.
+### 4. ⚡ odd-coder — Technical Executor
+The execution arm of ODD. It implements exactly one delegation card from `odd-orchestrator` per unit, staying inside the card's allowed edit surfaces, following the `Docs:` design rules and `Reuse:` references, and applying the TDD mode, source and exact test runner given in the card (full gate once per meaningful unit). It never decides scope, never edits `docs/odd/**` or `docs/documentation/`, and never invokes other subagents. In Claude Code it uses the `sonnet` model with `maxTurns: 40`.
 
-[Full Documentation](docs/doc-coder-proposal.md)
+### 5. 🛡️ odd-coder-reviewer — Conditional Quality Gate
+The conditional quality gate, invoked by `odd-orchestrator` ONLY for high-risk units or when closing a large feature — never for routine tasks. It never writes or edits code; it reads the change, optionally runs read-only verification, and returns **APPROVED** or **REJECTED** with specific, technical blocking issues. A REJECTED verdict goes back to the same `odd-coder`, for at most 2 rejection cycles per unit. In Claude Code it uses the `sonnet` model with `maxTurns: 25`.
 
-### 9. ⚡ Coder — Technical Executor
-The execution arm that implements the assigned task by writing or editing code files while adhering to the existing coding style. Prioritizes corrections from the Coder-Reviewer when provided, and reports the changes made upon completion.
-
-[Full Documentation](docs/doc-coder.md)
-
-### 10. 🛡️ Coder-Reviewer — Code Quality Guardian
-The quality gate that reviews every implementation and returns **APPROVED** or **REJECTED** with specific, technical feedback. Verifies adherence to requirements, code quality, security risks and robustness.
-
-[Full Documentation](docs/doc-coder-reviewer.md)
-
-### 11. 📝 Documenter — Technical Documentation Generator
-Invoked by `orchestrator-implementer` after each approved task. Writes ONLY inside `docs/documentation/`, maintaining a hierarchical, indexed documentation tree that mirrors the repository structure. Operates in 4 modes: `document-folder`, `index-module`, `close-index` and `update-by-changes`. Never deletes existing docs.
-
-[Full Documentation](docs/doc-documenter.md)
-
-### 12. 🏗️ Project-Structure — Architecture Researcher
-Determines the target repo structure and technology stack from `docs/REQUIREMENTS.md`, mapping the current structure if code exists or recommending one if not. Writes only `docs/PROJECT_STRUCTURE.md` and `docs/FRAMEWORKS.md`; never plans tasks.
-
-[Full Documentation](docs/doc-project-structure.md)
-
-### 13. 🧩 Task-Planner — Task Architect
-Breaks the requirements into an ordered, atomic, dependency-aware task list, materialized as one file per task in `docs/tasks/NNN-slug.md` (YAML frontmatter + description + acceptance criteria) plus an aggregating index in `docs/index-tasks.md`. Every new task starts as `PENDING`.
-
-[Full Documentation](docs/doc-task-planner.md)
-
-### 14. 🌐 Web-Searcher — Atomic Web Search Subagent
-Minimal, single-purpose subagent: exactly one search per call, using ONLY the tool named in its input (explicit anti-fallback), and returning only the 3 most relevant results with brief paraphrased summaries. If the named tool is unavailable it stops and reports — it never substitutes another.
-
-[Full Documentation](docs/doc-web-searcher.md)
+### 6. 📝 odd-documenter — Documentation Subagent
+Invoked by `odd-orchestrator` only at close, and only when a verified change altered something the documentation describes. It operates in exactly one mode, `update-by-changes`, making the smallest coherent update to the `docs/documentation/` tree (organized by functionality, split into frontend and backend). It writes ONLY inside `docs/documentation/` and never deletes documentation files — removed pages are marked `Removed` instead. In Claude Code it uses the `haiku` model with `maxTurns: 25`.
 
 ---
 
@@ -108,19 +58,17 @@ This project provides a ready‑to‑use configuration for the agents. Simply co
    cd code-agents-team/
    ```
 2. Ask about which code cli are going to be installed agents, claude code or opencode.
-Depends on the code cli where agents are going to be installed, follow the step to install agents in the code cli that user want to install them.
+   Depends on the code cli where agents are going to be installed, follow the step to install agents in the code cli that user want to install them.
 
 3. **If agents are going installed into claude code:**
    ```bash
    cp -r agents/claude-agents/* ~/.claude/agents/
    ```
 
-4. **If agents are going installed into claude code:**
+4. **If agents are going installed into opencode:**
    ```bash
    cp -r agents/opencode-agents/* ~/.config/opencode/agents/
    ```
-
-> Remember set the model and provider from agents.md before to launch opencode.
 
 ### Destination Paths
 
@@ -129,7 +77,7 @@ Depends on the code cli where agents are going to be installed, follow the step 
 | Linux/macOS      | `~/.config/opencode/agents/` | Opencode |
 | Linux/macOS      | `~/.claude/agents/` | Claude code |
 
-⚠️ **Important:** Don’t forget to edit each file to correctly configure the `provider` and `model` values before using the agents.
+⚠️ **Important:** Review each Claude Code file's `model` (and provider, if your setup uses one) before using the agents. Opencode files instead declare `mode` and `permissions` in their frontmatter and take their name from the filename.
 
 ---
 
@@ -138,73 +86,53 @@ Depends on the code cli where agents are going to be installed, follow the step 
 ```
 code-agents-team/
 ├── agents/
-│   ├── opencode-agents/                  # 14 agents — canonical (opencode)
-│   │   ├── project-leader.md
-│   │   ├── orchestrator-planner.md
-│   │   ├── orchestrator-implementer.md
-│   │   ├── orchestrator-qa.md
-│   │   ├── orchestrator-web-search.md
-│   │   ├── orchestrator-god.md
-│   │   ├── context-searcher.md
-│   │   ├── project-structure.md
-│   │   ├── task-planner.md
-│   │   ├── web-searcher.md
-│   │   ├── coder.md
-│   │   ├── coder-proposal.md
-│   │   ├── coder-reviewer.md
-│   │   └── documenter.md
-│   ├── claude-agents/                    
-│       ├── project-leader.md             
-│       ├── orchestrator-planner.md       
-│       ├── orchestrator-implementer.md   
-│       ├── orchestrator-qa.md            
-│       ├── orchestrator-web-search.md    
-│       ├── orchestrator-god.md           
-│       ├── context-searcher.md           
-│       ├── project-structure.md          
-│       ├── task-planner.md               
-│       ├── web-searcher.md               
-│       ├── coder.md                      
-│       ├── coder-proposal.md             
-│       ├── coder-reviewer.md                 
-│       └── documenter.md                  
+│   ├── opencode-agents/                  # 6 agents — Opencode
+│   │   ├── odd-coder-reviewer.md
+│   │   ├── odd-coder.md
+│   │   ├── odd-context-searcher.md
+│   │   ├── odd-documenter.md
+│   │   ├── odd-orchestrator.md
+│   │   └── odd-web-searcher.md
+│   ├── claude-agents/                    # 6 agents — Claude Code
+│   │   ├── odd-coder-reviewer.md
+│   │   ├── odd-coder.md
+│   │   ├── odd-context-searcher.md
+│   │   ├── odd-documenter.md
+│   │   ├── odd-orchestrator.md
+│   │   └── odd-web-searcher.md
 ├── docs/
-│   └── doc-*.md                          # one doc-*.md per agent (14 files)
-├── images/                               # screenshots folder
+│   ├── doc-*.md                          # 14 legacy docs for the removed pre-ODD agents (not one per current agent)
+│   ├── LOGS.md                           # legacy log for the removed pre-ODD team
+│   └── documentation/                    # docs/documentation/ tree, written only by odd-documenter
+├── images/                               # screenshots folder (team-image.png predates the current ODD team)
 └── README.md
 ```
 
-## 🔗 Main Workflow using Project-Leader
+## 🔗 Main Workflow using odd-orchestrator
 
-The user only ever talks to **Project-Leader** (the router), which delegates to the single orchestrator that fits the request:
+The user only ever talks to **odd-orchestrator** (the single point of contact), which runs the same protocol on every request:
 
 ```
-                              USER
-                               ↓
-                  PROJECT-LEADER (pure router)
-    ┌───────────┬──────────────┼──────────────┬─────────────┐
-    ↓           ↓              ↓              ↓             ↓
-PLANNER     IMPLEMENTER          QA      WEB-SEARCH          GOD
-    ↓             ↓              ↓           ↓               ↓
-PROJECT-     CONTEXT-SEARCHER            WEB-SEARCHER    (delegates to a fitting
-STRUCTURE         ↓                          (max 4        subagent when one
-    ↓         CODER-PROPOSAL               atomic          exists, otherwise
-TASK-PLANNER        ↓                      calls)          handles the order
-    ↓             CODER                    ↓               directly, with full
-    ↓         ┌──→ CODER-REVIEWER         REPORT            read/write/bash/task)
-(docs)        │  (REJECTED → CODER        ↑
- ↓            │   again with feedback)      ↑
- ↓            └──→ DOCUMENTER               ↑
- ↓                 (update-by-changes)      │
- ↓                      ↑                   │
- ↓                     CODER                │
- ↓                  (approved work)         │
- ↓                                          │
-    └──── LOGS.md + LESSONS_LEARNED.md (when ≥1 REJECTED)
+                               USER
+                                ↓
+                   odd-orchestrator
+        1. Authorize → 2. Explore → 3. Resolve uncertainty (optional)
+                                ↓
+        4. Classify SMALL / LARGE (+ 6-item high-risk list)
+                                ↓
+        5. Track LARGE work in docs/odd/tasks/<feature-name>.md + .log.md
+                                ↓
+        6. Implement unit by unit ──→ odd-coder (one delegation card per unit)
+                                │         (odd-coder-reviewer only for high-risk
+                                │          units or closing a large feature)
+                                ↓
+        7. Close ──→ odd-documenter (update-by-changes, when documented state changed)
 ```
 
-- **PLANNER** branch writes: `docs/REQUIREMENTS.md` (`orchestrator-planner`), `docs/PROJECT_STRUCTURE.md` + `docs/FRAMEWORKS.md` (`project-structure`), `docs/tasks/NNN-*.md` + `docs/index-tasks.md` (`task-planner`).
-- **IMPLEMENTER** branch runs: `context-searcher` → `coder-proposal` → `coder` ⇄ `coder-reviewer` (REJECTED → loop back to `coder`) → on **APPROVED** → `documenter` (`update-by-changes`), plus `docs/LOGS.md` (always) and `docs/LESSONS_LEARNED.md` (only if ≥ 1 REJECTED occurred).
-- **QA** branch delegates to `context-searcher` only — read-only, nothing is written.
-- **WEB-SEARCH** branch delegates to `web-searcher` up to 4 times, then consolidates a report.
-- **GOD** branch has full permissions and uses any subagent or handles the request directly.
+- **1. Authorize** — read-only by default; only a request that clearly authorizes changes may edit code. Questions and investigations create no task artifacts.
+- **2. Explore** — always start from `docs/documentation/index.md`, follow the area indexes to route/module and feature pages, and check the code before relying on a doc claim. New features mandatorily delegate once to `odd-context-searcher` (read-only, starts from the same index) before classifying.
+- **3. Resolve uncertainty (optional)** — only for a named, real uncertainty. Delegates to `odd-web-searcher` (one search per call, named tool only, at most 4 calls, 3 results per call).
+- **4. Classify** — SMALL when understood, contained-risk and resumable from the request plus `git diff` alone; LARGE otherwise. High-risk is a closed list of 6: (1) authentication, authorization or secrets handling, (2) data migrations or destructive operations on stored data, (3) public API contracts or serialization formats, (4) payments, billing or money calculations, (5) concurrency, locking or transactions, (6) security-sensitive parsing, validation or input sanitization.
+- **5. Track** — SMALL work has no durable artifact. LARGE work is tracked in `docs/odd/tasks/<feature-name>.md` and `docs/odd/tasks/<feature-name>.log.md` before any code is written.
+- **6. Implement unit by unit** — each unit goes to `odd-coder` with a delegation card (allowed edit surfaces, `Docs:`/`Reuse:`, TDD mode/source/runner, risk). Simple tasks meeting ALL direct-execution criteria are done by the orchestrator itself; everything else is delegated. `odd-coder-reviewer` is invoked only for high-risk units or closing a large feature: **REJECTED** goes back to the same `odd-coder`, at most 2 cycles per unit.
+- **7. Close** — `odd-documenter` is invoked only at close, in `update-by-changes` mode, when the change altered documented state; it writes only `docs/documentation/` and never deletes docs.
