@@ -62,7 +62,8 @@ This project provides a ready‑to‑use configuration for the agents. Simply co
 
 3. **If agents are going installed into claude code:**
    ```bash
-   cp -r agents/claude-agents/* ~/.claude/agents/
+   cp -r agents/claude-agents/agents/* ~/.claude/agents/
+   cp -r agents/claude-agents/hooks/* ~/.claude/hooks/
    ```
 
 4. **If agents are going installed into opencode:**
